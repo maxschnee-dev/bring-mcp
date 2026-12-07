@@ -179,6 +179,54 @@ If successful, you'll see: `MCP server for Bring! API v<version> is running on S
 
 ---
 
+## 🌐 Hosting over HTTP
+
+The server can also run as a hosted MCP endpoint using the Streamable HTTP transport. It serves both the `2026-07-28` protocol and stateless 2025-era clients.
+
+```bash
+MCP_AUTH_TOKEN=$(openssl rand -hex 32) node build/src/index.js --http
+# or: MCP_TRANSPORT=http node build/src/index.js
+```
+
+The MCP endpoint is `http://<host>:<port>/mcp`. `GET /health` returns `{"status":"ok"}` without authentication.
+
+| Variable                    | Default                                | Purpose                                                                                 |
+| --------------------------- | -------------------------------------- | --------------------------------------------------------------------------------------- |
+| `MCP_TRANSPORT`             | `stdio`                                | Set to `http` to serve over HTTP (same as `--http`).                                    |
+| `MCP_HOST` / `HOST`         | `127.0.0.1`                            | Interface to bind. Use `0.0.0.0` in containers.                                         |
+| `MCP_PORT` / `PORT`         | `3000`                                 | Port to listen on.                                                                      |
+| `MCP_PATH`                  | `/mcp`                                 | Path of the MCP endpoint.                                                               |
+| `MCP_AUTH_TOKEN`            | _(none)_                               | Clients must send `Authorization: Bearer <token>`. Required for non-loopback binds.     |
+| `MCP_ALLOW_UNAUTHENTICATED` | `false`                                | Set to `true` to bind publicly without a token (only if a proxy or VPN handles access). |
+| `MCP_ALLOWED_HOSTS`         | localhost names when bound to loopback | Comma-separated `Host` header allowlist (DNS-rebinding protection).                     |
+| `MCP_ALLOWED_ORIGINS`       | localhost names when bound to loopback | Comma-separated browser `Origin` hostname allowlist.                                    |
+
+The server acts as a single Bring! account (from `BRING_EMAIL`/`BRING_PASSWORD`), so anyone holding the token can read and change those lists. Keep the token secret and put the server behind HTTPS (a reverse proxy or your platform's TLS) when exposing it to the internet.
+
+### Docker
+
+```bash
+docker build -t bring-mcp .
+docker run -d -p 3000:3000 \
+  -e BRING_EMAIL=you@example.com \
+  -e BRING_PASSWORD=your-password \
+  -e MCP_AUTH_TOKEN=$(openssl rand -hex 32) \
+  bring-mcp
+```
+
+The image defaults to `MCP_TRANSPORT=http` and `MCP_HOST=0.0.0.0`, so it works on container platforms such as Fly.io, Render, Railway or Cloud Run, which inject `PORT`.
+
+### Connecting a client
+
+```bash
+npx @modelcontextprotocol/inspector --transport http --server-url http://localhost:3000/mcp \
+  --header "Authorization: Bearer <token>"
+```
+
+Any MCP client that supports Streamable HTTP with custom headers can connect the same way, for example Claude Code: `claude mcp add --transport http bring https://your-host/mcp --header "Authorization: Bearer <token>"`.
+
+---
+
 ## 🧪 Testing with MCP Inspector
 
 1. Ensure `npm run build` has been executed.
